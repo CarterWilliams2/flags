@@ -9,7 +9,11 @@ Modes, all filterable by continent:
 - **Match**: pair N flags with N country names.
 - **Master quiz**: every selected flag on one page with a box under each, Sporcle style, with a timer.
 
-Open `index.html` directly or serve the folder with any static host (GitHub Pages works as is). There is no build step.
+Open `index.html` directly or serve the folder with any static host. There is no build step.
+
+## Deploys
+
+Every merge to `main` deploys the site to GitHub Pages through `.github/workflows/deploy-pages.yml`. It can also be run by hand from the Actions tab. In the repository settings, Pages > Build and deployment > Source must be set to "GitHub Actions".
 
 ## Data
 
