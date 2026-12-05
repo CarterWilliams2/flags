@@ -48,14 +48,15 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem('flags-settings'));
     if (s && Array.isArray(s.continents)) return s;
   } catch (e) { /* ignore */ }
-  return { continents: CONTINENTS.slice(), territories: true, matchSize: 6, rounds: 20 };
+  return { continents: CONTINENTS.slice(), territories: true, geoguessr: false, matchSize: 6, rounds: 20 };
 }
 let settings = loadSettings();
 if (settings.rounds == null) settings.rounds = 20; // 0 means all flags
 const saveSettings = () => localStorage.setItem('flags-settings', JSON.stringify(settings));
 
 function pool() {
-  return window.COUNTRIES.filter(c => settings.continents.includes(c.continent) && (settings.territories || !c.territory));
+  return window.COUNTRIES.filter(c => settings.continents.includes(c.continent) && (settings.territories || !c.territory) &&
+    (!settings.geoguessr || c.geoguessr));
 }
 
 // A fresh random game: `per` flags for each round, or every flag when rounds is All.
@@ -66,7 +67,8 @@ function deal(per) {
 
 function filterSummary() {
   const cs = settings.continents.length === CONTINENTS.length ? 'All continents' : settings.continents.join(', ');
-  return cs + (settings.territories ? ', with territories' : ', no territories') + ' (' + pool().length + ' flags)';
+  return cs + (settings.territories ? ', with territories' : ', no territories') +
+    (settings.geoguessr ? ', GeoGuessr only' : '') + ' (' + pool().length + ' flags)';
 }
 
 // ---------- home ----------
@@ -103,6 +105,9 @@ function home() {
       el('div', {}, el('label', {},
         el('input', { type: 'checkbox', checked: settings.territories, onchange: e => { settings.territories = e.target.checked; saveSettings(); refresh(); } }),
         ' Include territories and partially recognised states (Greenland, Hong Kong, Kosovo, Taiwan...)')),
+      el('div', {}, el('label', {},
+        el('input', { type: 'checkbox', checked: settings.geoguessr, onchange: e => { settings.geoguessr = e.target.checked; saveSettings(); refresh(); } }),
+        ' Only places with official GeoGuessr coverage')),
       el('div', {}, el('label', {}, 'Rounds per game ', rounds), el('label', {}, 'Flags per match round ', size)),
       count),
     el('h2', {}, 'Modes'),
@@ -208,7 +213,7 @@ function choiceMode(deck) {
 
   function options(c) {
     // Prefer distractors from the same continent so the choice isn't trivial.
-    const same = shuffle(window.COUNTRIES.filter(x => x !== c && x.continent === c.continent && (settings.territories || !x.territory)));
+    const same = shuffle(window.COUNTRIES.filter(x => x !== c && x.continent === c.continent && (settings.territories || !x.territory) && (!settings.geoguessr || x.geoguessr)));
     const other = shuffle(window.COUNTRIES.filter(x => x !== c && x.continent !== c.continent));
     return shuffle([c, ...same.concat(other).slice(0, 3)]);
   }
