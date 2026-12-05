@@ -154,7 +154,7 @@ function typeMode(deck) {
   let correct = 0;
   const progress = el('span', { class: 'muted' });
   const img = el('div');
-  const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Country name', size: 30 });
+  const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', placeholder: 'Country name' });
   const feedback = el('div', { class: 'feedback' });
   let state = 'asking'; // or 'shown'
 
@@ -162,7 +162,7 @@ function typeMode(deck) {
     const c = deck[i];
     progress.textContent = (i + 1) + ' / ' + deck.length + ' · ' + correct + ' correct';
     img.replaceChildren(flagImg(c, 'big'));
-    input.value = ''; input.disabled = false; input.focus();
+    input.value = ''; input.readOnly = false; input.focus();
     feedback.replaceChildren(el('span', { class: 'muted' }, 'Press Enter with an empty box to reveal.'));
     state = 'asking';
   }
@@ -178,7 +178,7 @@ function typeMode(deck) {
       if (!missed.includes(c)) correct++;
       feedback.replaceChildren(el('span', { class: 'good' }, 'Correct: ' + c.name));
       state = 'shown';
-      input.disabled = true;
+      input.readOnly = true; // not disabled, so a phone keyboard stays open
       setTimeout(() => { if (deck[i] === c && state === 'shown') next(); }, 700);
     } else if (input.value.trim() === '') {
       if (!missed.includes(c)) missed.push(c);
@@ -194,7 +194,7 @@ function typeMode(deck) {
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
   document.onkeydown = e => { if (e.key === 'Enter' && state === 'shown' && document.activeElement !== input) next(); };
 
-  app.replaceChildren(topBar('Type it', progress), img, input, ' ', el('button', { onclick: submit }, 'Enter'), feedback);
+  app.replaceChildren(topBar('Type it', progress), img, el('div', { class: 'answer' }, input, el('button', { onclick: submit }, 'Enter')), feedback);
   show();
 }
 
@@ -222,7 +222,7 @@ function choiceMode(deck) {
     answered = false;
     progress.textContent = (i + 1) + ' / ' + deck.length + ' · ' + (i - missed.length) + ' correct';
     img.replaceChildren(flagImg(c, 'big'));
-    feedback.replaceChildren(el('span', { class: 'muted' }, 'Keys 1-4 pick an answer.'));
+    feedback.replaceChildren(el('span', { class: 'muted keys' }, 'Keys 1-4 pick an answer.'));
     choices.replaceChildren(...options(c).map((o, n) =>
       el('button', { 'data-code': o.code, onclick: () => pick(o) }, (n + 1) + '. ' + o.name)));
   }
@@ -241,7 +241,7 @@ function choiceMode(deck) {
     } else {
       missed.push(c);
       feedback.replaceChildren(el('span', { class: 'bad' }, 'It was ' + c.name + '. '),
-        el('button', { onclick: next }, 'Next'), el('span', { class: 'muted' }, ' (Enter)'));
+        el('button', { onclick: next }, 'Next'), el('span', { class: 'muted keys' }, ' (Enter)'));
       feedback.querySelector('button').focus();
     }
   }
@@ -278,8 +278,8 @@ function matchMode(deck) {
   function round() {
     const group = deck.slice(start, start + size);
     progress.textContent = 'Round ' + (start / size + 1) + ' / ' + Math.ceil(deck.length / size) + ' · ' + mistakes + ' mistakes';
-    feedback.replaceChildren(el('span', { class: 'muted' }, 'Click a flag, then its country (or the other way round).'));
-    const flags = el('div', { class: 'col', style: 'display:grid;grid-template-columns:repeat(2,auto);' },
+    feedback.replaceChildren(el('span', { class: 'muted' }, 'Tap a flag, then its country (or the other way round).'));
+    const flags = el('div', { class: 'flags' },
       shuffle(group).map(c => el('button', { class: 'tile', onclick: e => choose('flag', c, e.currentTarget) }, flagImg(c))));
     const names = el('div', { class: 'col' },
       shuffle(group).map(c => el('button', { class: 'name', onclick: e => choose('name', c, e.currentTarget) }, c.name)));
@@ -352,7 +352,7 @@ function masterMode() {
   const status = el('span', {});
 
   const grid = el('div', { class: 'grid' }, list.map((c, idx) => {
-    const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Country ' + (idx + 1) });
+    const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next', 'aria-label': 'Country ' + (idx + 1) });
     input.addEventListener('input', () => {
       if (over) return;
       if (!startTime) { startTime = Date.now(); timer = setInterval(tick, 1000); }
