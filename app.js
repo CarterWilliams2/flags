@@ -48,13 +48,20 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem('flags-settings'));
     if (s && Array.isArray(s.continents)) return s;
   } catch (e) { /* ignore */ }
-  return { continents: CONTINENTS.slice(), territories: true, matchSize: 6 };
+  return { continents: CONTINENTS.slice(), territories: true, matchSize: 6, rounds: 20 };
 }
 let settings = loadSettings();
+if (settings.rounds == null) settings.rounds = 20; // 0 means all flags
 const saveSettings = () => localStorage.setItem('flags-settings', JSON.stringify(settings));
 
 function pool() {
   return window.COUNTRIES.filter(c => settings.continents.includes(c.continent) && (settings.territories || !c.territory));
+}
+
+// A fresh random game: `per` flags for each round, or every flag when rounds is All.
+function deal(per) {
+  const all = shuffle(pool());
+  return settings.rounds ? all.slice(0, settings.rounds * per) : all;
 }
 
 function filterSummary() {
@@ -69,7 +76,7 @@ function home() {
   const modes = el('ul', { class: 'modes' },
     el('li', {}, el('a', { href: '#type' }, 'Type it'), ' : see a flag, type the country'),
     el('li', {}, el('a', { href: '#choice' }, 'Multiple choice'), ' : see a flag, pick from four countries'),
-    el('li', {}, el('a', { href: '#match' }, 'Match'), ' : pair N flags with N countries'),
+    el('li', {}, el('a', { href: '#match' }, 'Match'), ' : pair N flags with N countries per round'),
     el('li', {}, el('a', { href: '#master' }, 'Master quiz'), ' : every flag at once, name them all'));
 
   function refresh() {
@@ -83,6 +90,9 @@ function home() {
       saveSettings(); refresh();
     } }), ' ' + name));
 
+  const rounds = el('select', { onchange: e => { settings.rounds = +e.target.value; saveSettings(); } },
+    [5, 10, 20, 50, 0].map(n => el('option', { value: n, selected: n === settings.rounds }, n ? String(n) : 'All flags')));
+
   const size = el('select', { onchange: e => { settings.matchSize = +e.target.value; saveSettings(); } },
     [4, 5, 6, 8, 10].map(n => el('option', { value: n, selected: n === settings.matchSize }, String(n))));
 
@@ -93,7 +103,7 @@ function home() {
       el('div', {}, el('label', {},
         el('input', { type: 'checkbox', checked: settings.territories, onchange: e => { settings.territories = e.target.checked; saveSettings(); refresh(); } }),
         ' Include territories and partially recognised states (Greenland, Hong Kong, Kosovo, Taiwan...)')),
-      el('div', {}, el('label', {}, 'Flags per match round ', size)),
+      el('div', {}, el('label', {}, 'Rounds per game ', rounds), el('label', {}, 'Flags per match round ', size)),
       count),
     el('h2', {}, 'Modes'),
     modes);
@@ -117,7 +127,7 @@ function results(title, deck, missed, again) {
     topBar(title),
     el('p', {}, el('strong', {}, right + ' / ' + deck.length), ' correct on the first try.'),
   ];
-  const buttons = el('p', {}, el('button', { onclick: () => again(shuffle(deck)) }, 'Play again'));
+  const buttons = el('p', {}, el('button', { onclick: () => again() }, 'Play again'));
   if (missed.length) {
     buttons.append(' ', el('button', { onclick: () => again(shuffle(missed)) }, 'Practice the ' + missed.length + ' missed'));
     kids.push(buttons, el('h2', {}, 'Missed'),
@@ -132,7 +142,7 @@ function results(title, deck, missed, again) {
 // ---------- type it ----------
 
 function typeMode(deck) {
-  deck = deck || shuffle(pool());
+  deck = deck || deal(1);
   if (!deck.length) return noFlags();
   let i = 0;
   const missed = [];
@@ -186,7 +196,7 @@ function typeMode(deck) {
 // ---------- multiple choice ----------
 
 function choiceMode(deck) {
-  deck = deck || shuffle(pool());
+  deck = deck || deal(1);
   if (!deck.length) return noFlags();
   let i = 0;
   const missed = [];
@@ -250,9 +260,9 @@ function choiceMode(deck) {
 // ---------- match ----------
 
 function matchMode(deck) {
-  deck = deck || shuffle(pool());
-  if (!deck.length) return noFlags();
   const size = settings.matchSize || 6;
+  deck = deck || deal(size);
+  if (!deck.length) return noFlags();
   let start = 0, mistakes = 0;
   const missed = [];
   const progress = el('span', { class: 'muted' });
@@ -262,7 +272,7 @@ function matchMode(deck) {
 
   function round() {
     const group = deck.slice(start, start + size);
-    progress.textContent = 'Flags ' + (start + 1) + '-' + (start + group.length) + ' of ' + deck.length + ' · ' + mistakes + ' mistakes';
+    progress.textContent = 'Round ' + (start / size + 1) + ' / ' + Math.ceil(deck.length / size) + ' · ' + mistakes + ' mistakes';
     feedback.replaceChildren(el('span', { class: 'muted' }, 'Click a flag, then its country (or the other way round).'));
     const flags = el('div', { class: 'col', style: 'display:grid;grid-template-columns:repeat(2,auto);' },
       shuffle(group).map(c => el('button', { class: 'tile', onclick: e => choose('flag', c, e.currentTarget) }, flagImg(c))));
