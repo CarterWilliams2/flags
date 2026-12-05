@@ -11,9 +11,10 @@ header a { text-decoration: none; }
 footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
 h2 { font-size: 18px; margin: 24px 0 8px; }
 fieldset { border: 1px solid var(--line); margin: 0 0 16px; padding: 8px 12px; }
-label { margin-right: 16px; white-space: nowrap; display: inline-block; }
+label { margin-right: 16px; display: inline-block; }
+fieldset label { padding: 4px 0; }
 button, input, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--fg); padding: 6px 12px; }
-button { cursor: pointer; }
+button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: .4; }
 input[type=checkbox] { padding: 0; }
 .muted { color: var(--muted); }
@@ -23,8 +24,12 @@ input[type=checkbox] { padding: 0; }
 .modes li { margin: 8px 0; }
 .modes a { font-weight: bold; }
 .bar { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.bar > :last-child { white-space: nowrap; }
 .flag { display: block; border: 1px solid var(--line); }
-.big { width: 360px; max-width: 100%; height: auto; margin: 0 0 16px; }
+/* Capped by screen height too, so the answer box stays visible above a phone keyboard. */
+.big { width: min(360px, 100%, 50vh); height: auto; margin: 0 0 16px; }
+.answer { display: flex; gap: 8px; max-width: 480px; }
+.answer input { flex: 1; min-width: 0; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; }
 .choices button { text-align: left; }
 button.good, button.right { border-color: var(--good); color: var(--good); }
@@ -32,6 +37,7 @@ button.bad { border-color: var(--bad); color: var(--bad); }
 .feedback { min-height: 1.4em; margin: 12px 0; }
 .match { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
 .match .col { display: flex; flex-direction: column; gap: 8px; }
+.match .flags { display: grid; grid-template-columns: repeat(2, auto); gap: 8px; }
 .match .tile { padding: 4px; border: 2px solid transparent; background: none; }
 .match .tile img { width: 120px; height: 90px; }
 .match .tile.sel, .match .name.sel { border-color: var(--fg); border-width: 2px; }
@@ -39,10 +45,30 @@ button.bad { border-color: var(--bad); color: var(--bad); }
 .match .name { text-align: left; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 12px; }
 .cell img { width: 100%; height: auto; margin-bottom: 4px; }
-.cell input { width: 100%; padding: 4px 6px; font-size: 14px; }
+.cell input { width: 100%; padding: 4px 6px; }
 .cell input.good { border-color: var(--good); color: var(--good); }
 .cell input.bad { border-color: var(--bad); color: var(--bad); }
 .sticky { position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 1; }
 ul.missed { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
 ul.missed li { width: 120px; font-size: 14px; }
 ul.missed img { width: 120px; height: 90px; }
+
+/* Phones: fit the screen, bigger tap targets. Inputs stay at 16px so iOS doesn't zoom in. */
+@media (max-width: 600px) {
+  body { padding: 12px; }
+  footer { margin-top: 32px; }
+  button, select { padding: 10px 12px; }
+  .answer input { padding: 10px 12px; }
+  .modes li { margin: 12px 0; }
+  .bar { gap: 12px; }
+  .bar .muted { font-size: 14px; }
+  .match { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
+  .match .flags { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .match .tile img { width: 100%; height: auto; }
+  .match .name { padding: 8px; overflow-wrap: anywhere; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 8px; }
+  .cell input { padding: 8px 6px; }
+  ul.missed li, ul.missed img { width: calc(50vw - 18px); height: auto; }
+}
+/* Keyboard shortcut hints mean nothing on a touch screen. */
+@media (hover: none) and (pointer: coarse) { .keys { display: none; } }
