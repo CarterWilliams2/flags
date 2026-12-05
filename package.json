@@ -1,0 +1,12 @@
+{
+  "name": "flags",
+  "private": true,
+  "description": "Static site for memorizing country flags",
+  "scripts": {
+    "build-data": "node tools/build-data.mjs"
+  },
+  "devDependencies": {
+    "flag-icons": "7.6.0",
+    "world-countries": "5.1.0"
+  }
+}
