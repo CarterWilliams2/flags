@@ -22,6 +22,8 @@ Every merge to `main` deploys the site to GitHub Pages through `.github/workflow
 
 The set is the UN members plus Kosovo, Taiwan, Palestine, Vatican City, and territories with their own flag that appear in GeoGuessr (Greenland, Faroe Islands, Hong Kong, Puerto Rico, Guam, and so on). Territories can be switched off on the home page.
 
+A second toggle limits every mode to the 122 places with regular official Street View coverage in GeoGuessr. The list is `GEOGUESSR` in `tools/build-data.mjs`, taken from [GeoHints](https://geohints.com)' common and uncommon countries (checked November 2026). Rare-coverage countries are left out, and Réunion, Svalbard and Saint Pierre and Miquelon are not in the set. Coverage changes, so the list needs an occasional recheck.
+
 To regenerate the data, or to change which entries or alternate names are included, edit `tools/build-data.mjs` and run:
 
 ```
