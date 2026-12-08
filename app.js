@@ -1,6 +1,43 @@
 'use strict';
 
 const CONTINENTS = ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania'];
+
+// Smaller groups that can be picked on top of (or instead of) continents. They may
+// overlap: a flag is included when any ticked group holds it.
+const REGIONS = {
+  'Central America': 'bz cr sv gt hn ni pa',
+  'Caribbean': 'ag bs bb cu dm do gd ht jm kn lc vc tt pr vi vg ai ms ky tc aw cw sx',
+  'Nordic countries': 'dk fi is no se fo gl ax',
+  'Baltic states': 'ee lv lt',
+  'British Isles': 'gb ie im je gg',
+  'Western Europe': 'at be fr de li lu mc nl ch',
+  'Eastern Europe': 'by bg cz hu md pl ro ru sk ua',
+  'Southern Europe': 'al ad ba hr cy gi gr it mt me mk pt sm rs si es va xk',
+  'Balkans': 'al ba bg hr gr xk me mk rs si',
+  'European Union': 'at be bg hr cy cz dk ee fi fr de gr hu ie it lv lt lu mt nl pl pt ro sk si es se',
+  'Middle East': 'bh cy eg ir iq il jo kw lb om ps qa sa sy tr ae ye',
+  'Caucasus': 'am az ge',
+  'Central Asia': 'kz kg tj tm uz',
+  'South Asia': 'af bd bt in mv np pk lk',
+  'Southeast Asia': 'bn kh id la my mm ph sg th tl vn',
+  'East Asia': 'cn hk mo jp kp kr mn tw',
+  'Former USSR': 'am az by ee ge kz kg lv lt md ru tj tm ua uz',
+  'Arab League': 'dz bh km dj eg iq jo kw lb ly mr ma om ps qa sa so sd sy tn ae ye',
+  'North Africa': 'dz eg ly ma sd tn',
+  'West Africa': 'bj bf cv ci gm gh gn gw lr ml mr ne ng sn sl tg',
+  'Central Africa': 'cm cf td cg cd gq ga st',
+  'East Africa': 'bi dj er et ke rw so ss tz ug km sc mg mu',
+  'Southern Africa': 'ao bw ls mw mz na za sz zm zw',
+  'Pacific Islands': 'fj ki mh fm nr pw pg ws sb to tv vu as gu mp ck nu pn nf',
+};
+// Every group by name, as a test for whether a country is in it.
+const GROUPS = new Map([
+  ...CONTINENTS.map(name => [name, c => c.continent === name]),
+  ...Object.entries(REGIONS).map(([name, codes]) => {
+    const set = new Set(codes.split(' '));
+    return [name, c => set.has(c.code)];
+  }),
+]);
 const app = document.getElementById('app');
 
 // ---------- helpers ----------
@@ -46,17 +83,20 @@ const isAnswer = (c, text) => text.trim() !== '' && c.answers.has(norm(text));
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem('flags-settings'));
-    if (s && Array.isArray(s.continents)) return s;
+    if (s && Array.isArray(s.continents) && !s.groups) { s.groups = s.continents; delete s.continents; } // older saves
+    if (s && Array.isArray(s.groups)) { s.groups = s.groups.filter(g => GROUPS.has(g)); return s; }
   } catch (e) { /* ignore */ }
-  return { continents: CONTINENTS.slice(), territories: true, geoguessr: false, matchSize: 6, rounds: 20 };
+  return { groups: CONTINENTS.slice(), territories: true, geoguessr: false, matchSize: 6, rounds: 20 };
 }
 let settings = loadSettings();
 if (settings.rounds == null) settings.rounds = 20; // 0 means all flags
 const saveSettings = () => localStorage.setItem('flags-settings', JSON.stringify(settings));
 
+const passesToggles = c => (settings.territories || !c.territory) && (!settings.geoguessr || c.geoguessr);
+const inGroups = c => settings.groups.some(g => GROUPS.get(g)(c));
+
 function pool() {
-  return window.COUNTRIES.filter(c => settings.continents.includes(c.continent) && (settings.territories || !c.territory) &&
-    (!settings.geoguessr || c.geoguessr));
+  return window.COUNTRIES.filter(c => inGroups(c) && passesToggles(c));
 }
 
 // A fresh random game: `per` flags for each round, or every flag when rounds is All.
@@ -66,7 +106,8 @@ function deal(per) {
 }
 
 function filterSummary() {
-  const cs = settings.continents.length === CONTINENTS.length ? 'All continents' : settings.continents.join(', ');
+  const g = settings.groups;
+  const cs = CONTINENTS.every(n => g.includes(n)) ? ['All continents', ...g.filter(n => !CONTINENTS.includes(n))].join(', ') : g.join(', ');
   return cs + (settings.territories ? ', with territories' : ', no territories') +
     (settings.geoguessr ? ', GeoGuessr only' : '') + ' (' + pool().length + ' flags)';
 }
@@ -86,11 +127,24 @@ function home() {
     modes.style.opacity = pool().length ? '' : '.4';
   }
 
-  const boxes = CONTINENTS.map(name => el('label', {},
-    el('input', { type: 'checkbox', checked: settings.continents.includes(name), onchange: e => {
-      settings.continents = CONTINENTS.filter(n => n === name ? e.target.checked : settings.continents.includes(n));
-      saveSettings(); refresh();
-    } }), ' ' + name));
+  const box = name => el('label', {},
+    el('input', { type: 'checkbox', 'data-group': name, checked: settings.groups.includes(name), onchange: e => {
+      let list = [...GROUPS.keys()].filter(n => n === name ? e.target.checked : settings.groups.includes(n));
+      // Ticking a region while every continent is ticked would change nothing, so
+      // take it to mean "just this region" and untick the continents.
+      if (e.target.checked && !CONTINENTS.includes(name) && CONTINENTS.every(n => settings.groups.includes(n)))
+        list = list.filter(n => !CONTINENTS.includes(n));
+      setGroups(list);
+    } }), ' ' + name);
+  const groups = el('div', {},
+    el('div', { class: 'groups' }, CONTINENTS.map(box)),
+    el('div', { class: 'muted small' }, 'Regions'),
+    el('div', { class: 'groups' }, Object.keys(REGIONS).map(box)));
+  const setGroups = list => {
+    settings.groups = list;
+    for (const b of groups.querySelectorAll('input')) b.checked = list.includes(b.dataset.group);
+    saveSettings(); refresh();
+  };
 
   const rounds = el('select', { onchange: e => { settings.rounds = +e.target.value; saveSettings(); } },
     [5, 10, 20, 50, 0].map(n => el('option', { value: n, selected: n === settings.rounds }, n ? String(n) : 'All flags')));
@@ -101,7 +155,10 @@ function home() {
   app.replaceChildren(
     el('h2', {}, 'Flags to include'),
     el('fieldset', {},
-      el('div', {}, boxes),
+      groups,
+      el('p', { class: 'muted small' }, 'A flag is included if it is in any ticked group. ',
+        el('button', { class: 'small', onclick: () => setGroups(CONTINENTS.slice()) }, 'All continents'), ' ',
+        el('button', { class: 'small', onclick: () => setGroups([]) }, 'Clear')),
       el('div', {}, el('label', {},
         el('input', { type: 'checkbox', checked: settings.territories, onchange: e => { settings.territories = e.target.checked; saveSettings(); refresh(); } }),
         ' Include territories and partially recognised states (Greenland, Hong Kong, Kosovo, Taiwan...)')),
@@ -116,7 +173,7 @@ function home() {
 }
 
 function noFlags() {
-  app.replaceChildren(el('p', {}, 'No flags selected. ', el('a', { href: '#' }, 'Pick some continents.')));
+  app.replaceChildren(el('p', {}, 'No flags selected. ', el('a', { href: '#' }, 'Pick some continents or regions.')));
 }
 
 function topBar(title, right) {
@@ -212,10 +269,13 @@ function choiceMode(deck) {
   let answered = false;
 
   function options(c) {
-    // Prefer distractors from the same continent so the choice isn't trivial.
-    const same = shuffle(window.COUNTRIES.filter(x => x !== c && x.continent === c.continent && (settings.territories || !x.territory) && (!settings.geoguessr || x.geoguessr)));
+    // Prefer distractors from a ticked group that holds this flag (its region or
+    // continent), then its continent, so the choice isn't trivial.
+    const mine = settings.groups.map(g => GROUPS.get(g)).filter(t => t(c));
+    const near = shuffle(window.COUNTRIES.filter(x => x !== c && passesToggles(x) && mine.some(t => t(x))));
+    const same = shuffle(window.COUNTRIES.filter(x => x !== c && !near.includes(x) && x.continent === c.continent && passesToggles(x)));
     const other = shuffle(window.COUNTRIES.filter(x => x !== c && x.continent !== c.continent));
-    return shuffle([c, ...same.concat(other).slice(0, 3)]);
+    return shuffle([c, ...near.concat(same, other).slice(0, 3)]);
   }
   function show() {
     const c = deck[i];

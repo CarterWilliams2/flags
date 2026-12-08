@@ -2,7 +2,7 @@
 
 A small static site for memorizing country flags (built with GeoGuessr in mind).
 
-Modes, all filterable by continent:
+Modes, all filterable by continent and by smaller regions (Central America, Caribbean, Middle East, Balkans, Nordic countries, Southeast Asia, West Africa, the EU and more). Regions can overlap, and a flag is in the game if it is in any ticked group. The region lists are `REGIONS` in `app.js`.
 
 - **Type it**: see a flag, type the country. Common alternate names are accepted, case and accents ignored.
 - **Multiple choice**: see a flag, pick from four countries (distractors come from the same continent).
